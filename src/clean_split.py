@@ -39,6 +39,18 @@ def dedupe_split(
         raise ValueError(
             f"Intent train loss exceeded {max_allowed_train_loss}: {train_losses}"
         )
+    labels_by_keys: dict[tuple[str, ...], set[str]] = {}
+    for rows in (train_rows, val_rows, test_rows):
+        for r in rows:
+            k = key_fn(r)
+            
+            labels_by_keys.setdefault(k, set()).add(r["intent"])
+
+    label_conflicts = [
+        {"token": list(k), "intents": sorted(intents)}
+        for k, intents in sorted(labels_by_keys.items())
+        if len(intents) > 1
+    ]
 
     log = {
         "pair_matches_pre_removal": {
@@ -46,6 +58,8 @@ def dedupe_split(
             "val_in_test": sum(1 for r in val_rows if key_fn(r) in test_keys),
             "val_in_train_raw": sum(1 for r in val_rows if key_fn(r) in raw_train_keys),
         },
+        "label_conflict_count": len(label_conflicts),
+        "label_conflicts": label_conflicts,
         "rows_removed": {"train": removed_train, "val": removed_val, "test": 0},
         "final_counts": {
             "train": len(clean_train),
