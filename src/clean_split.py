@@ -14,6 +14,9 @@ def dedupe_split(
     key_fn: Callable[[dict], tuple[str, ...]],
     max_allowed_train_loss: int = 10,
 ) -> tuple[dict[str, list[dict]], dict]:
+    train_tokens = [tokenize(r["text"]) for r in train_rows]
+    val_tokens = [tokenize(r["text"]) for r in val_rows]
+    test_tokens = [tokenize(r["text"]) for r in test_rows]
     test_keys = {key_fn(r) for r in test_rows}
     raw_train_keys = {key_fn(r) for r in train_rows}
 
@@ -27,6 +30,10 @@ def dedupe_split(
     removed_val = len(val_rows) - len(clean_val)
 
     clean_test = list(test_rows)
+
+    train_bow = {tuple(sorted(t)) for t in train_tokens}
+    val_bow = {tuple(sorted(t)) for t in val_tokens}
+    test_bow = {tuple(sorted(t)) for t in test_tokens}
 
     train_after_counts = Counter(r["intent"] for r in clean_train)
     train_losses = {
@@ -65,6 +72,11 @@ def dedupe_split(
             "train": len(clean_train),
             "val": len(clean_val),
             "test": len(clean_test),
+        },
+        "near_duplicate":{
+            "train_in_test": len(train_bow & test_bow),
+            "val_in_test": len(val_bow & test_bow),
+            "train_in_val": len(train_bow & val_bow)
         },
         "train_intent_losses": train_losses,
         "max_train_intent_loss": max_train_loss,

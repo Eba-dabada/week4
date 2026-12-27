@@ -48,6 +48,7 @@ class Vocab:
     pattern: str = TOKEN_PATTERN
     pad_token: str = PAD_TOKEN
     unk_token: str = UNK_TOKEN
+    min_freq: int = 3
 
     @classmethod
     def fit(
@@ -56,6 +57,7 @@ class Vocab:
         val_rows: list[dict],
         test_rows: list[dict],
         coverage: float = 0.99,
+        min_freq: int = 3,
     ) -> "Vocab":
         counts = Counter()
         lengths = []
@@ -67,7 +69,8 @@ class Vocab:
         counts.pop(PAD_TOKEN, None)
         counts.pop(UNK_TOKEN, None)
 
-        ordered_tokens = sorted(counts.keys(), key=lambda t: (-counts[t], t))
+        filtered = {tok: freq for tok, freq in counts.items() if freq >= min_freq}
+        ordered_tokens = sorted(filtered.keys(), key=lambda t: (-filtered[t], t))
         itos = [PAD_TOKEN, UNK_TOKEN, *ordered_tokens]
         stoi = {tok: idx for idx, tok in enumerate(itos)}
 
@@ -82,6 +85,7 @@ class Vocab:
             itos=itos,
             class_names=class_names,
             max_len=stats["max_len"],
+            min_freq=min_freq,
         )
 
     def encode(self, text: str) -> list[int]:
@@ -98,6 +102,7 @@ class Vocab:
             "pad_token": self.pad_token,
             "unk_token": self.unk_token,
             "unk_policy": "fallback_to_unk_id",
+            "min_freq": int(self.min_freq),
         }
 
     @classmethod
@@ -110,4 +115,5 @@ class Vocab:
             pattern=str(data.get("pattern", TOKEN_PATTERN)),
             pad_token=str(data.get("pad_token", PAD_TOKEN)),
             unk_token=str(data.get("unk_token", UNK_TOKEN)),
+            min_freq=int(data.get("min_freq") or 3)
         )
