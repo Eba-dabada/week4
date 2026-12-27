@@ -5,24 +5,30 @@ import sys
 import numpy as np
 from sklearn.metrics import classification_report
 from src.clean_split import load_jsonl
-from src.train import get_metrics
+from src.model.train import get_metrics
 
 def trivial(y_train, shape):
     y_arr = np.asarray(y_train, dtype=np.int64)
+    if y_arr.size == 0:
+        raise ValueError("y_train must not be empty")
     fill_value = int(np.bincount(y_arr).argmax())
     return np.full(shape, fill_value, dtype=np.int64)
 
-def main(args=None) -> int:
+def main(argv=None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--data-dir", type=pathlib.Path, required=True)
-    parser.add_argument("--matrics-out", type=pathlib.Path, required=True)
+    parser.add_argument("--metrics-out", type=pathlib.Path, required=True)
     args = parser.parse_args(argv)
 
-    train_rows = load_jsonl(args.data_dir/train.jsonl)
-    val_rows = load_jsonl(args.data_dir/val.jsonl)
-
+    train_rows = load_jsonl(args.data_dir/"train.jsonl")
+    val_rows = load_jsonl(args.data_dir/"val.jsonl")
     class_names = sorted({r["intent"] for r in train_rows})
     label_to_id = {name: i for i, name in enumerate(class_names)}
+    
+    val_intents = {r["intent"] for r in val_rows}
+    missing_intents = sorted(val_intents - set(class_names))
+    if missing_intents:
+        raise ValueError(f"Validation intents missing from train split: {missing_intents}")
 
     y_train = np.array([label_to_id[r["intent"]] for  r in train_rows], dtype=np.int64)
     y_val = np.array([label_to_id[r["intent"]] for r in val_rows], dtype=np.int64)
